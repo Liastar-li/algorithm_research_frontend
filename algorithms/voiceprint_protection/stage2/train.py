@@ -147,6 +147,10 @@ def build_pipeline(args, device) -> Stage2Pipeline:
     if args.stub:
         print("使用 StubStage1（随机权重替身）—— 只验证训练机制，指标无意义")
         stage1 = StubStage1(device=str(device)).to(device)
+    elif getattr(args, "stage1_pretrained_content", False):
+        from stage1.pretrained_content import PretrainedContentStage1
+
+        stage1 = PretrainedContentStage1(args.stage1_checkpoint, device)
     else:
         print("加载 Stage 1（AutoVC 架构）…")
         stage1 = TorchAutoVCStage1(checkpoint=args.stage1_checkpoint, device=str(device))
@@ -259,7 +263,11 @@ def compute_losses(batch, pipeline: Stage2Pipeline, generator, discriminator,
         #   ★ 2026-11-19（成员 A）修：内容码必须**先算出来**再重建 ——
         #     否则 `decode()` 会拿 h_adv 去编码原句，内容里就混进了扰动，
         #     论文的 "x_adv = D(c, h_adv)" 就不成立了。
-        content_codes = pipeline.content(original_mel, original_embedding)   # (B, T', 64)
+        waveform_content = getattr(pipeline.stage1, "waveform_content", None)
+        if waveform_content is None:
+            content_codes = pipeline.content(original_mel, original_embedding)
+        else:
+            content_codes = waveform_content(waveforms)
 
         # -- 3. 用被污染的嵌入重建保护后的 mel（梯度穿过冻结的 Stage 1）----
         protected_mel = pipeline.stage1.decode(original_mel, advanced_embedding,
@@ -372,6 +380,8 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument("--save-every", type=int, default=1000)
     parser.add_argument("--outdir", default=None, help="checkpoint 与日志的输出目录")
     parser.add_argument("--stage1-checkpoint", default=None, help="成员 A 的 Stage 1 checkpoint")
+    parser.add_argument("--stage1-pretrained-content", action="store_true",
+                        help="Use the waveform-content engineering checkpoint for a Stage 2 trial")
     parser.add_argument("--speaker-encoder", choices=("stage1", "upstream"), default=None,
                         help="Stage 2 用哪个 E_spk：stage1=随 Stage 1 微调过的那个（论文原意）；"
                              "upstream=上游 GE2E。默认按 checkpoint 内容自动选。")
@@ -490,6 +500,8 @@ def make_scaler(enabled: bool):
 
 def main() -> int:
     args = parse_args()
+    if args.stage1_pretrained_content and (args.stub or not args.stage1_checkpoint):
+        raise SystemExit("--stage1-pretrained-content requires --stage1-checkpoint and cannot use --stub")
 
     set_seed(args.seed)
     device = torch.device(args.device or ("cuda" if torch.cuda.is_available() else "cpu"))
@@ -565,6 +577,7 @@ def main() -> int:
         "h_adv": "h + alpha * delta",
         "alpha": args.alpha,
         "stage1_checkpoint": str(args.stage1_checkpoint) if args.stage1_checkpoint else None,
+        "stage1_pretrained_content": args.stage1_pretrained_content,
         "train_args": {
             "lambda_per": args.lambda_per,
             "lambda_de": args.lambda_de,
@@ -720,7 +733,10 @@ def main() -> int:
         print("★ 是被 --max-hours 停的 —— 接着跑用：`--resume`")
     print()
     check_defense_direction(history)
-    print("★ 下一步：跑 `evaluate.py` 算 Sim_prot / Sim_clone / DSR")
+    if args.stage1_pretrained_content:
+        print("工程版试训完成。当前 evaluate.py 尚未接入此后端。")
+    else:
+        print("★ 下一步：跑 `evaluate.py` 算 Sim_prot / Sim_clone / DSR")
     print("  ★ L_de 应该在下降。如果它在**上升**，说明符号反了 —— 见 losses.py 的警告。")
     return 0
 

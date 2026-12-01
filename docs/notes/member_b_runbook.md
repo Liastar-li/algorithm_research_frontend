@@ -1002,3 +1002,17 @@ npm test
 
 > ★ **省钱三原则**（任务板 §8.2）：
 > ① 只在真正要训练时开机；② 训完立刻**释放**（不是关机）；③ **不要用竞价实例**（用不上代金券）。
+
+## 4,500 步工程权重试训
+
+成员 A 推荐用 `step4500_bn.pt` 开始 Stage 2 工程短训。该权重单独交接，SHA-256 为 `353e54c63c1338fa023e36c946cdb3919dc0d5332b984a54193537d774937b51`。工程版采用 Wav2Vec2 ASR Base 的第 3、9 层提取波形内容特征，用 checkpoint 内保存的 GE2E 作为说话人条件。运行环境需要与 PyTorch 匹配的 torchaudio、Wav2Vec2 权重缓存及项目已有的 HiFi-GAN 和 GE2E 权重。Wav2Vec2 首次加载会从 torchaudio 的模型存储下载权重。
+
+从仓库根目录运行，替换 checkpoint 路径。先跑 1 步验证训练与保存，然后在新的输出目录做短训。
+
+```sh
+python algorithms/voiceprint_protection/stage2/train.py --stage1-pretrained-content --stage1-checkpoint /path/to/step4500_bn.pt --speaker-encoder stage1 --de-space stage1 --device cuda --vocoder hifigan --steps 1 --max-seconds 2.54 --batch-size 2 --num-workers 0 --log-every 1 --outdir results/stage2_4500_smoke
+```
+
+A 已在 CUDA 和真实 HiFi-GAN 上用这份权重完成上述 1 步训练，确认前向、反传与 checkpoint 保存均能运行。
+
+本轮是工程短训。4,500 步版在固定 32 段的相对 WER 为 24.62%，20 人复验的同人余弦为 0.813，身份检索为 20/60。两条难句试听能辨认关键词，听感仍有些模糊。组内原定 0.90 门槛尚未达到。评估时固定同一 Stage 1 权重和样本，先测 α=0，再测带保护的输出，同时报告保护收益与可懂度变化。现有评测和推理 CLI 的工程后端接入尚待完成。
