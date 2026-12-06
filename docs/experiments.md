@@ -1899,3 +1899,11 @@ D:/conda/envs/vpp/python.exe -u algorithms/voiceprint_protection/evaluate.py \
   Multi-speaker Corpus for CSTR Voice Cloning Toolkit* (version 0.92). CSTR, Edinburgh.
   <https://doi.org/10.7488/ds/2645>
 - 组件与许可：见 [`third_party/README.md`](../third_party/README.md)
+
+### 成员 A 独立复跑 Stage 2（2026-12-06）
+
+从 4fe7577 建立独立工作区，应用 B 交接包中的工程补丁，核对 4,500 步 BN 底座 SHA-256 后，用本机 VCTK、CPU 和 faster-whisper-small 顺序执行包内五个评测脚本，均正常退出。原音转写和零扰动基线沿用包内记录。
+
+固定 test 40 段、α=0.3，λ_per=15 的 220 步生成器与等幅随机方向相比，上游 Sim_clone 均值降低 0.03396（按说话人配对的 95% 区间 0.01977–0.04865），Sim_prot 同时降低 0.04012。学习组 Sim_clone 为 0.76399，三档上游 DSR 均为 0%。λ_per=30 相对 15 的 Sim_clone 差为 −0.00326（95% 区间 −0.00755 至 +0.00099），继续保留 λ_per=15 作工程对照。
+
+Whisper 的逐句平均相对 WER 跨机有差异。学习组 α=0.3 时 A 为 38.10%、B 为 36.34%；α=0.223 时 A 为 30.68%、B 为 123.89%。B 在后一条件记录过异常长转写。本轮只确认声纹指标与主要对照结论，保留两次 WER 结果。

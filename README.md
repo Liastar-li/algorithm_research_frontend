@@ -65,8 +65,8 @@
 | L1 推理链（体检 → 打疫苗 → 骗子行骗） | ✅ 已完成 | [`infer.py`](algorithms/voiceprint_protection/infer.py)；**已在本机用真权重跑通**（`encoder.pt` / `synthesizer.pt` / `vocoder.pt` 全部就位） |
 | 平台算法服务（FastAPI + CORS + 统一错误格式） | ✅ 已完成 | [`service.py`](algorithms/voiceprint_protection/service.py)；契约自测 **41/41**，另有可重复执行的端到端自检 `scripts/test_platform_e2e.py` |
 | 平台方法配置 + 索引登记 | ✅ 已完成 | [`public/methods/group_n005_voiceprint_protection.json`](public/methods/group_n005_voiceprint_protection.json) |
-| Stage 1（解耦-重建网络） | 已交付 250k checkpoint，身份保持待改善 | 成员 A 在 `stage1-250k-bn` 发布了经 BN 校准的模型，SHA-256 已对账。上游 GE2E 口径下，全量测试的重建 Top-1 为 **0.229**。用同一批 4 名说话人复核正式 GE2E 波形入口后，重建 Top-1 为 **0.2143**，仍接近随机水平。见 [实验记录 §4i](docs/experiments.md)。 |
-| Stage 2（防御性扰动生成） | 训练器已通过真实模型冒烟，正式训练待启动 | 当前使用 `E_spk(V(x))` 作为防御损失参照，直接计算 `h + alpha * delta`。修正后的两条短音频 oracle 最低 **0.5836**。先验证分类器与 Stage 1 的重建身份、内容保持，再启动正式 Stage 2。见 [成员 B 操作手册](docs/notes/member_b_runbook.md)。 |
+| Stage 1（解耦-重建网络） | 工程试训采用 4,500 步 BN 校准版 | 固定 32 段测试相对 WER 为 24.62%（49/199），5,300 步版为 26.63%（53/199）。两版在验证集和测试集上的优劣不一致，保留 4,500 步版作为本轮底座。见[同批复核](docs/experiments.md#4500-步保真版续训-800-步)。 |
+| Stage 2（防御性扰动生成） | 已完成工程试训 | 固定上述底座，保留 λ_per=15 的 220 步生成器作对照。固定 40 段、α=0.3 时，学习方向在 33 段上比等幅随机方向更能降低克隆相似度，上游三档 DSR 均为 0%。保真权重调至 30 后未见稳定收益。见[实验记录](docs/experiments.md)。 |
 | 评测（Sim_prot / Sim_clone / DSR / WER） | 基线与绝对 WER 已测，修正目标下的完整评测待完成 | 先前 100 条的上游 GE2E 评测中，无防御 DSR(0.5) 为 **9%**，高斯噪声为 **12%**，旧目标下 150 步短训 G 为 **1%**。相关数字及 α 扫描作为历史对照保存在 [实验记录 §4h–4i](docs/experiments.md)。 |
 | 心理声学掩蔽 θ_x（MPEG-1 模型） | ✅ 已完成 | [`stage2/psychoacoustics.py`](algorithms/voiceprint_protection/stage2/psychoacoustics.py) |
 
