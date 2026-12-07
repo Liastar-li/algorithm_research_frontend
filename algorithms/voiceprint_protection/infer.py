@@ -175,11 +175,14 @@ class Protector:
 
         try:
             state = torch.load(path, map_location="cpu", weights_only=False)
-            model = Stage1Model()
-            model.load_state_dict(state["model"])
-            model.eval().to(device)
-            for parameter in model.parameters():
-                parameter.requires_grad_(False)
+            if "teacher_bundle" in state:
+                from stage1.pretrained_content import PretrainedContentStage1
+
+                model = PretrainedContentStage1(path, device)
+            else:
+                model = Stage1Model()
+                model.load_state_dict(state["model"])
+                model.eval().to(device).requires_grad_(False)
 
             # ★ 用**随 Stage 1 一起微调过的** GE2E（论文的 E_spk），
             #   而不是上游那个原始的 —— 契约 §7.5
@@ -390,8 +393,14 @@ class Protector:
             h = torch.from_numpy(embedding).unsqueeze(0).to(device)
             h_adv = torch.from_numpy(embedding_adv).unsqueeze(0).to(device)
 
-            _, protected_mel, codes = self.stage1(mel, h, h_adv)           # x_adv
-            content = torch.stack(codes, dim=1)                            # (1, T', 64)
+            waveform_content = getattr(self.stage1, "waveform_content", None)
+            if waveform_content is None:
+                _, protected_mel, codes = self.stage1(mel, h, h_adv)
+                content = torch.stack(codes, dim=1)
+            else:
+                waveform = torch.as_tensor(wav, dtype=torch.float32, device=device).unsqueeze(0)
+                content = waveform_content(waveform)
+                protected_mel = self.stage1.decode(mel, h_adv, content)
 
             # 4. 过声码器（先裁回原始帧数）
             protected = self.vocoder.mel_to_wav(
@@ -402,12 +411,16 @@ class Protector:
 
             # 6. 攻击者用偷到的卡重建（同一份内容码，只换音色）
             h_stolen = torch.from_numpy(stolen).unsqueeze(0).to(device)
-            _, cloned_mel, _ = self.stage1(mel, h_stolen, h_stolen)
+            if waveform_content is None:
+                _, cloned_mel, _ = self.stage1(mel, h_stolen, h_stolen)
+                _, baseline_mel, _ = self.stage1(mel, h, h)
+            else:
+                cloned_mel = self.stage1.decode(mel, h_stolen, content)
+                baseline_mel = self.stage1.decode(mel, h, content)
             cloned = self.vocoder.mel_to_wav(
                 cloned_mel[0, :original_frames].cpu().numpy())
 
             # 对照：未防御的重建 D(c, h)
-            _, baseline_mel, _ = self.stage1(mel, h, h)
             baseline = self.vocoder.mel_to_wav(
                 baseline_mel[0, :original_frames].cpu().numpy())
 

@@ -123,6 +123,9 @@ async def validation_exception_handler(request, exc: RequestValidationError) -> 
 # ---------------------------------------------------------------------------
 _protector: Any = None
 _protector_error: str | None = None
+_stage1_checkpoint = os.environ.get("VPP_STAGE1_CHECKPOINT")
+_stage2_checkpoint = os.environ.get("VPP_STAGE2_CHECKPOINT")
+_engineering_stage2 = bool(_stage1_checkpoint or _stage2_checkpoint)
 
 
 def get_protector():
@@ -137,7 +140,16 @@ def get_protector():
         from infer import Protector
 
         started = time.time()
-        _protector = Protector()
+        if _engineering_stage2:
+            if not (_stage1_checkpoint and _stage2_checkpoint):
+                raise FileNotFoundError("Stage 2 工程模式需要同时配置 VPP_STAGE1_CHECKPOINT 和 VPP_STAGE2_CHECKPOINT。")
+            protector = Protector(with_cloner=False, stage1_checkpoint=_stage1_checkpoint,
+                                  stage2_checkpoint=_stage2_checkpoint)
+            if not (protector.has_stage1 and protector.has_stage2):
+                raise FileNotFoundError("Stage 2 工程模式的 Stage 1 或生成器 checkpoint 加载失败，请检查服务日志。")
+            _protector = protector
+        else:
+            _protector = Protector()
         print(f"[service] 模型已加载，用时 {time.time() - started:.1f}s")
     except FileNotFoundError as error:
         # 权重缺失：给出"去哪儿下"的明确指引
@@ -242,6 +254,7 @@ def healthz() -> dict:
         "method_id": METHOD_ID,
         "model_loaded": ready,
         "model_error": _protector_error,
+        "protect_mode": "stage2" if _engineering_stage2 else "clone",
         "results_dir": str(RESULTS_DIR),
         "data_root": str(paths.data_root()),
     }
@@ -319,14 +332,21 @@ async def process(
         from infer import DEFAULT_REFERENCE_TEXT
 
         text = params["text"] or DEFAULT_REFERENCE_TEXT
-        result = protector.protect(
-            wav,
-            alpha=params["alpha"],
-            seed=params["seed"],
-            text=text,
-            attack_mode=params["attack_mode"],
-            verbose=False,
-        )
+        if _engineering_stage2:
+            result = protector.protect_stage2(wav, alpha=params["alpha"], verbose=False)
+            if params["attack_mode"] == "clone":
+                zero = (result if params["alpha"] == 0 else
+                        protector.protect_stage2(wav, alpha=0.0, verbose=False))
+                result["clone_baseline_waveform"] = zero["clone_protected_waveform"]
+        else:
+            result = protector.protect(
+                wav,
+                alpha=params["alpha"],
+                seed=params["seed"],
+                text=text,
+                attack_mode=params["attack_mode"],
+                verbose=False,
+            )
         elapsed = time.time() - started
 
         # -- 落盘 + 组装 artifacts --------------------------------------
@@ -359,7 +379,8 @@ async def process(
                 "duration_seconds": round(duration, 3),
                 "elapsed_seconds": round(elapsed, 3),
                 "shapes": result.get("shapes", {}),
-                "note": (
+                "protect_mode": "stage2" if _engineering_stage2 else "clone",
+                "note": "Stage 2 工程短训权重，指标使用上游 GE2E。" if _engineering_stage2 else (
                     "L1 阶段：扰动 δ 为随机方向占位，尚未训练防御生成器 G，"
                     "因此这里的指标反映的是链路是否正确，不代表论文水平。"
                 ),
@@ -370,7 +391,19 @@ async def process(
             stolen = result.get("stolen_embedding")
             if embedding is not None and embedding_adv is not None:
                 report["sim_embedding_perturbed"] = round(_cosine(embedding, embedding_adv), 4)
-            if embedding is not None and stolen is not None:
+            if _engineering_stage2:
+                original = protector.embed_in_space(wav, "upstream")
+                protected = protector.embed_in_space(result["protected_waveform"], "upstream")
+                report["espk_space"] = "upstream"
+                report["sim_prot"] = round(_cosine(original, protected), 4)
+                if params["attack_mode"] == "clone":
+                    cloned = protector.embed_in_space(result["clone_protected_waveform"], "upstream")
+                    baseline = protector.embed_in_space(result["clone_baseline_waveform"], "upstream")
+                    sim_clone = _cosine(original, cloned)
+                    report["sim_clone"] = round(sim_clone, 4)
+                    report["sim_clone_no_defense"] = round(_cosine(original, baseline), 4)
+                    report["sim_clone_threshold_0.5"] = sim_clone < 0.5
+            elif embedding is not None and stolen is not None:
                 # 攻击者从保护后语音重新提的卡 vs 原卡 —— 越小说明防御越有效
                 report["sim_clone"] = round(_cosine(embedding, stolen), 4)
                 report["sim_clone_threshold_0.5"] = bool(_cosine(embedding, stolen) < 0.5)

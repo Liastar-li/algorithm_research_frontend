@@ -734,7 +734,7 @@ def main() -> int:
     print()
     check_defense_direction(history)
     if args.stage1_pretrained_content:
-        print("工程版试训完成。当前 evaluate.py 尚未接入此后端。")
+        print("工程版试训完成。按 member_b_runbook.md 用同一组权重做 α=0 和开启保护的配对评测。")
     else:
         print("★ 下一步：跑 `evaluate.py` 算 Sim_prot / Sim_clone / DSR")
     print("  ★ L_de 应该在下降。如果它在**上升**，说明符号反了 —— 见 losses.py 的警告。")

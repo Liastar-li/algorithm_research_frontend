@@ -1015,4 +1015,12 @@ python algorithms/voiceprint_protection/stage2/train.py --stage1-pretrained-cont
 
 A 已在 CUDA 和真实 HiFi-GAN 上用这份权重完成上述 1 步训练，确认前向、反传与 checkpoint 保存均能运行。
 
-本轮是工程短训。4,500 步版在固定 32 段的相对 WER 为 24.62%，20 人复验的同人余弦为 0.813，身份检索为 20/60。两条难句试听能辨认关键词，听感仍有些模糊。组内原定 0.90 门槛尚未达到。评估时固定同一 Stage 1 权重和样本，先测 α=0，再测带保护的输出，同时报告保护收益与可懂度变化。现有评测和推理 CLI 的工程后端接入尚待完成。
+本轮是工程短训。4,500 步版在固定 32 段的相对 WER 为 24.62%，20 人复验的同人余弦为 0.813，身份检索为 20/60。两条难句试听能辨认关键词，听感仍有些模糊。组内原定 0.90 门槛尚未达到。
+
+工程权重通过 checkpoint 元数据选择波形内容后端。评测两轮均用 `--protect-mode stage2`、同一份 `--stage1-checkpoint` 和同一份 `--generator-checkpoint`，使两轮都沿用短训时的说话人编码器。固定 split、seed、每人样本数和 WER 设置，先用 `--mode none`（α=0），再用 `--mode trained --alpha 0.1`，分别保存报告。核对两份报告的样本一致后汇总保护收益与可懂度变化。
+
+### 在平台上验证工程权重
+
+启动服务前将 `VPP_STAGE1_CHECKPOINT` 和 `VPP_STAGE2_CHECKPOINT` 分别设为 4,500 步底座与 220 步生成器的路径。首次请求会加载模型，`/healthz` 的 `protect_mode` 字段显示 `stage2`。同时输出克隆对照时，两路克隆经过相同次数的合成，零扰动作为基线。报告使用上游 GE2E 计算保护音色与最终克隆相似度。未配置权重路径时服务使用原有演示链。
+
+本地可用 `python -m uvicorn algorithms.voiceprint_protection.service:app --host 127.0.0.1 --port 8000` 启动。另开终端执行 `python algorithms/voiceprint_protection/scripts/test_platform_e2e.py`，验证方法配置、上传、预览及下载。
