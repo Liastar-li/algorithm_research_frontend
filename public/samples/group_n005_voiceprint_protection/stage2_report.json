@@ -1,0 +1,33 @@
+{
+  "method_id": "group_n005_voiceprint_protection",
+  "alpha": 0.1,
+  "seed": 42,
+  "attack_mode": "clone",
+  "duration_seconds": 2.66,
+  "elapsed_seconds": 3.646,
+  "shapes": {
+    "embedding": [
+      256
+    ],
+    "embedding_adv": [
+      256
+    ],
+    "delta": [
+      256
+    ],
+    "stolen_embedding": [
+      256
+    ],
+    "protected_waveform": [
+      42752
+    ]
+  },
+  "protect_mode": "stage2",
+  "note": "Stage 2 工程短训权重，指标使用上游 GE2E。",
+  "sim_embedding_perturbed": 0.995,
+  "espk_space": "upstream",
+  "sim_prot": 0.8524,
+  "sim_clone": 0.8622,
+  "sim_clone_no_defense": 0.8719,
+  "sim_clone_threshold_0.5": false
+}

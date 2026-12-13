@@ -93,8 +93,9 @@ check('标识符合规（全小写 /^[a-z][a-z0-9_]{1,63}$/）', () => {
 check('样例引用的文件已存在', () => {
   const missing = [];
   for (const example of method.examples) {
-    for (const side of ['input', 'output']) {
-      const src = example[side].src;
+    const assets = [example.input, example.output, ...(example.comparisons ?? [])].map(item => item.src);
+    if (example.report) assets.push(example.report);
+    for (const src of assets) {
       if (src.startsWith('http')) continue;
       const abs = resolve(repoRoot, 'public', src);
       if (!existsSync(abs) && !missing.includes(abs)) missing.push(abs);

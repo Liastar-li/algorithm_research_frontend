@@ -417,7 +417,10 @@ async def process(
         return JSONResponse(
             status_code=200,
             content={
-                "message": f"防御处理完成（用时 {elapsed:.1f} 秒）",
+                "message": (
+                    f"{'Stage 2 真实权重' if _engineering_stage2 else '随机扰动演示'}"
+                    f"处理完成（推理用时 {elapsed:.1f} 秒）"
+                ),
                 "artifacts": artifacts,
             },
         )

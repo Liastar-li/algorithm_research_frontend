@@ -46,10 +46,13 @@ export function validateManifest(method) {
   if (!Array.isArray(method.examples) || !method.examples.length || method.examples.length > 12) throw new Error('每个方法必须提供 1–12 组样例。');
   for (const example of method.examples) {
     if (!example.title?.trim() || !example.description?.trim()) throw new Error('样例需要标题与效果说明。');
-    for (const item of [example.input, example.output]) {
+    const comparisons = example.comparisons ?? [];
+    if (!Array.isArray(comparisons) || comparisons.length > 8) throw new Error('样例最多可提供 8 组补充对照。');
+    for (const item of [example.input, example.output, ...comparisons]) {
       if (!item || !kinds.includes(item.kind)) throw new Error('样例需要输入、输出素材及其类型。');
       safeUrl(item.src);
     }
+    if (example.report !== undefined) safeUrl(example.report);
   }
   if (method.adapter?.type === 'http') {
     if (!/^https?:\/\//.test(method.adapter.endpoint)) throw new Error('算法接口需要完整的 HTTP(S) 地址。');

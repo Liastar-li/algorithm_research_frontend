@@ -369,8 +369,9 @@ class Protector:
             # 2. 扰动方向
             if delta is None:
                 # 用 G(h) 现算 —— E_spk 与训练时一致（checkpoint 里写着）
+                generator_device = next(self.stage2_generator.parameters()).device
                 embedding_tensor = torch.from_numpy(
-                    np.asarray(embedding, dtype=np.float32)).unsqueeze(0).to(device)
+                    np.asarray(embedding, dtype=np.float32)).unsqueeze(0).to(generator_device)
                 delta_tensor = self.stage2_generator(embedding_tensor)
                 delta = delta_tensor[0].cpu().numpy()
                 delta_source = "G(h)"

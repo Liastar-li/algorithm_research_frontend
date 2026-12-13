@@ -5,14 +5,13 @@
 | 文件 | 说明 |
 |---|---|
 | `input.wav` | 原始语音（VCTK 测试集说话人 p228） |
-| `output.wav` | **保护后语音**，由本项目推理链实际生成（α = 0.1） |
-| `output_clone_baseline.wav` | **未防御时**攻击者克隆出来的声音（用原始身份卡）—— 应与本人很像 |
-| `output_clone_protected.wav` | **防御后**攻击者克隆出来的声音（攻击者从保护后语音重新提卡）—— 应明显不像本人 |
+| `stage2_protected.wav` | 4,500 步底座与 500 步生成器输出的保护音，α=0.10 |
+| `stage2_clone_zero.wav` | 零扰动克隆，同一 Stage 2 推理链，α=0 |
+| `stage2_clone_perturbed.wav` | 加扰动克隆，同一 Stage 2 推理链，α=0.10 |
+| `stage2_report.json` | 同次服务请求返回的上游 GE2E 评分 |
+| `output*.wav` | 早期随机扰动链路样例 |
 
-> ★ 三个音频一起听，差别就是**防御效果本身**：
-> `output.wav` 听起来跟 `input.wav` 差不多（人耳听不出扰动），
-> 但 `output_clone_baseline.wav` 像本人而 `output_clone_protected.wav` 不像。
-> 这是论文 Figure 1 的直观演示。
+终版样例的配置及验收结果见 [N005 Stage 2 工程演示](../../../docs/n005-demo.md)。
 
 ## 参数
 

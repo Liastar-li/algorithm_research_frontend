@@ -5,3 +5,4 @@
 .tag_row span,.status_dot,.filter_tabs button,.text_button,.back_link{color:#657d58}
 .upload_area span,.run_bar span,.audio_visual span{color:#6f8361}
 @media(max-width:700px){.method_grid{grid-template-columns:1fr}}
+.showcase .method_description { margin-top: 24px; }

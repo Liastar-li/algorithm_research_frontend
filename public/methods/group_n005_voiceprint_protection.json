@@ -4,21 +4,96 @@
   "title": "基于人机感知差异解耦的隐式声纹保护",
   "english": "Imperceptible Voiceprint Protection via Human-Machine Perception Discrepancy",
   "category": "主动防御",
-  "summary": "在说话人嵌入空间施加扰动，观察保护后音频和攻击者克隆音频的变化。",
-  "description": "复现自 Interspeech 2026 论文《Imperceptible Voiceprint Protection via Human-Machine Perception Discrepancy Feature Disentanglement》（DOI: 10.21437/Interspeech.2026-105）。支持 16 kHz 单声道语音。服务可使用随机扰动演示链或配置后的 Stage 2 工程短训权重，具体模式见评测报告。工程权重在当前测试批次的上游 GE2E 三档 DSR 均为 0%，保护效果和语音保真仍在验证。",
+  "summary": "Stage 2 工程演示。对比原音、保护音与两路克隆音，工程链路已通过，保护效果未达标。",
+  "description": "复现自 Interspeech 2026 论文（DOI 10.21437/Interspeech.2026-105）。接受 16 kHz 单声道 WAV，报告使用上游 GE2E 评分。独立测试覆盖 20 位说话人的 40 段语音，加入防御损失后，两个种子的平均克隆相似度均下降，保护音色相似度也下降。按论文的 0.30、0.40、0.50 三档阈值，DSR 均为 0/40。",
   "team": "第 N005 组",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "runtime": "独立算法服务 · CPU/GPU",
   "inputs": [
-    { "name": "input_file", "label": "原始语音", "kind": "audio", "accept": ["audio/wav"], "required": true, "max_mb": 50 }
+    {
+      "name": "input_file",
+      "label": "原始语音",
+      "kind": "audio",
+      "accept": [
+        "audio/wav"
+      ],
+      "required": true,
+      "max_mb": 50
+    }
   ],
   "parameters": [
-    { "name": "alpha", "label": "扰动强度 α", "type": "number", "default": 0.1, "min": 0, "max": 1, "step": 0.01, "required": true, "help": "默认 0.10。调节强度可比较克隆相似度与保护后音色的变化。" },
-    { "name": "attack_mode", "label": "攻击者克隆对比", "type": "select", "default": "clone", "options": [ { "value": "clone", "label": "同时输出攻击者克隆音（推荐，可直观对比）" }, { "value": "none", "label": "只输出保护后音频" } ], "help": "模拟攻击者用说话人编码器提取嵌入后再克隆，输出对比音频。" },
-    { "name": "report", "label": "返回评测报告", "type": "boolean", "default": true, "help": "下载本次请求的评测报告 JSON，记录推理模式与可用的相似度指标。" }
+    {
+      "name": "alpha",
+      "label": "扰动强度 α",
+      "type": "number",
+      "default": 0.1,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "required": true,
+      "help": "默认 0.10。调节强度可比较克隆相似度与保护后音色的变化。"
+    },
+    {
+      "name": "attack_mode",
+      "label": "攻击者克隆对比",
+      "type": "select",
+      "default": "clone",
+      "options": [
+        {
+          "value": "clone",
+          "label": "同时输出攻击者克隆音（推荐，可直观对比）"
+        },
+        {
+          "value": "none",
+          "label": "只输出保护后音频"
+        }
+      ],
+      "help": "模拟攻击者用说话人编码器提取嵌入后再克隆，输出对比音频。"
+    },
+    {
+      "name": "report",
+      "label": "返回评测报告",
+      "type": "boolean",
+      "default": true,
+      "help": "下载本次请求的评测报告 JSON，记录推理模式与可用的相似度指标。"
+    }
   ],
   "examples": [
-    { "title": "保护前后与攻击者克隆对比", "description": "提供原音和保护音频供试听。运行后可选择下载零扰动和开启保护时的克隆对照。", "input": { "src": "samples/group_n005_voiceprint_protection/input.wav", "kind": "audio", "label": "原始语音" }, "output": { "src": "samples/group_n005_voiceprint_protection/output.wav", "kind": "audio", "label": "保护后语音" }, "parameters": { "alpha": 0.1, "attack_mode": "clone", "report": true } }
+    {
+      "title": "Stage 2 真实权重试听",
+      "description": "4,500 步底座与 500 步生成器（种子 42，λ_de=5），α=0.10。此样例的克隆相似度由 0.8719 降至 0.8622，保护音色相似度为 0.8524。",
+      "input": {
+        "src": "samples/group_n005_voiceprint_protection/input.wav",
+        "kind": "audio",
+        "label": "原始语音"
+      },
+      "output": {
+        "src": "samples/group_n005_voiceprint_protection/stage2_protected.wav",
+        "kind": "audio",
+        "label": "保护后语音"
+      },
+      "parameters": {
+        "alpha": 0.1,
+        "attack_mode": "clone",
+        "report": true
+      },
+      "comparisons": [
+        {
+          "src": "samples/group_n005_voiceprint_protection/stage2_clone_zero.wav",
+          "kind": "audio",
+          "label": "零扰动克隆音"
+        },
+        {
+          "src": "samples/group_n005_voiceprint_protection/stage2_clone_perturbed.wav",
+          "kind": "audio",
+          "label": "加扰动克隆音"
+        }
+      ],
+      "report": "samples/group_n005_voiceprint_protection/stage2_report.json"
+    }
   ],
-  "adapter": { "type": "http", "endpoint": "http://127.0.0.1:8000/process" }
+  "adapter": {
+    "type": "http",
+    "endpoint": "http://127.0.0.1:8000/process"
+  }
 }
