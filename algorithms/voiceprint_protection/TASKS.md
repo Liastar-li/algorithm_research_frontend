@@ -52,8 +52,8 @@
 | Stage 2 回归 | ✅ `verify_gradients` **20/20**（含成员 A 修的两个 bug 的回归断言） |
 | 平台端到端 | ✅ `scripts/test_platform_e2e.py` **29/29**（成员 B 的 P5） |
 | **训练链路** | ✅ **2026-11-18 审计后全部打通**：AMP / 梯度累积 / 断点续训 / 验证回路 / 两种启动方式 / 帧数约定 —— 详见 **§0.10** |
-| **当前阶段** | **W4：Stage 1 训练中**（W3 平台已通） |
-| **下一个里程碑** | **M3 Stage 1 完成**（三条验收：checkpoint / 听感正常 / Sim_prot > 0.9） |
+| **当前阶段** | ✅ Stage 2 工程终版已发布到本组 Fork，提交 `10be5cf`。研究效果验收见下表。 |
+| **原研究验收里程碑** | **M3 Stage 1 完成**（三条验收：checkpoint / 听感正常 / Sim_prot > 0.9） |
 | **仍待组内拍板** | **云端代金券的适用产品**（ECS/NVIDIA 还是只有昇腾 ModelArts）→ 决定 50 万步长训在哪跑 |
 | **待补依赖** | ✅ 依赖已装齐（实测 2026-11-20：`python-multipart` **0.0.20**（起服务必须）/ `scikit-learn` **1.5.2**（上游 GE2E 必需）/ `faster-whisper` 1.1.0）；⚠️ **`Unidecode` + `inflect`（上游 Tacotron 必需）B 那台还没装** |
 
@@ -225,7 +225,7 @@ AutoVC 官方 README 给的三件套权重（`autovc.ckpt` / `3000000-BL.ckpt` /
 - [x] 下载 `synthesizer.pt` / `vocoder.pt`，跑通端到端
       （**M1 已达成**：三个音频都产出，`stolen_embedding_cosine = 0.8985`）
 - [x] Stage 1 代码：模型 / 损失 / 数据集 / 可微 GE2E / 训练主循环 + 自检脚本
-- [ ] Stage 1 训练：等 `data/train.txt` 就绪后跑
+- [x] Stage 1 工程训练与底座交付：4,500 步 BN 校准权重已用于 Stage 2 联调，M3 保真验收待通过。
       （第 1 步训 W_s → 第 2 步训解耦网络，**顺序不能反**）
 - [ ] Stage 1 权重初始化：试 `marlenezw/AutoVC_Voice_Conversion` 的 `ckpt_autovc.pth`
 
@@ -980,8 +980,8 @@ cut -d' ' -f2 data/train.txt | sort -u | wc -l
 | P3 | **A 主写** | 写 `service.py`（FastAPI + CORS + 错误处理 + 临时文件清理） | P1 | `service.py` | `curl` 能打出 artifacts；错误路径返回 `{"error": "..."}` |
 | P4 | **B 主写** | 准备样例：`public/samples/<方法ID>/` 输入 + 输出（**必须是真实跑出来的**） | W2-D5 | 样例目录 | ✅ **已完成**（2026-11-18 真实产出：`input.wav` + `output.wav` + 两个克隆对比音） | **B 主写** | 准备样例：`public/samples/<方法ID>/` 输入 + 输出（**必须是真实跑出来的**） | W2-D5 | 样例目录 | 输入输出确实对应，参数已记录 |
 | P5 | **共同** | 平台端到端：上传 → 处理 → 预览 → 下载 | P1–P4 | — | ✅ **已完成**（2026-11-20，成员 B；`scripts/test_platform_e2e.py` **29 项全通过**，见 experiments.md §3h） | **共同** | 平台端到端：上传 → 处理 → 预览 → 下载 | P1–P4 | — | 全部成功 |
-| P6 | **共同** | `npm test` && `npm run build` | P5 | — | 全绿 |
-| P7 | **共同** | 建 `docs/experiments.md`，记录已跑通的步骤与结果 | P5 | 实验记录 | 有内容，且与代码同 commit |
+| P6 | **共同** | `npm test` && `npm run build` | P5 | — | ✅ 已完成，前端测试 6/6、生产构建通过 |
+| P7 | **共同** | 建 `docs/experiments.md`，记录已跑通的步骤与结果 | P5 | 实验记录 | ✅ 已完成，[实验记录](../../docs/experiments.md)已提交 |
 | P8 | **共同** | 过一遍 `docs/接入自查清单.md` | P6 | 勾选结果 | 逐项确认 |
 | P9 | **共同** | 补 `python-multipart==0.0.20`（FastAPI 收文件的必需依赖） | — | 环境更新 | `import python_multipart` 成功 |
 
@@ -1041,6 +1041,18 @@ cut -d' ' -f2 data/train.txt | sort -u | wc -l
 > 详见 §0.10.4c。阻塞点 ②（Stage 1 checkpoint）**仍差数据**，见 §0.10.5。
 
 ### 4c. ★ 2026-11-25 论文复现审计后的下一步
+
+#### 2026-12-14 工程交付与研究验收
+
+| 项目 | 状态与证据 |
+|---|---|
+| Stage 2 工程演示、网页接入和 Fork 推送 | ✅ 已完成。本组分支 `10be5cf` 使用 4,500 步底座和 500 步生成器（种子 42，λ_de=5），真实权重端到端 29/29，服务回归 41/41。见[演示手册](../../docs/n005-demo.md)。 |
+| 双种子消融与独立测试 | ✅ 已完成。独立测试 20 位说话人、40 段，实验记录已提交。 |
+| M3 说话人保真 | 待通过。 |
+| M4 防御效果 | 未达标，上游 GE2E 三档 DSR 均为 0/40。 |
+| 正式 MOS 听测 | 未开展。 |
+| 上游成果 PR 和浏览器逐项自查 | 待完成。 |
+
 
 **2026-12-07 工程试训状态**。组内沿用原分工，成员 B 主责 Stage 2，使用 4,500 步 BN 校准底座和 220 步生成器。真实权重已完成平台上传、处理与下载自检。上游 DSR 在现有独立测试的三档阈值上仍为 0%，M4 效果验收待通过。工程运行方式见 [成员 B 手册](../../docs/notes/member_b_runbook.md)。
 
@@ -1159,7 +1171,7 @@ AutoVC 权重），迁到昇腾要装 CANN + `torch_npu`，并把 `.cuda()` 改�
 - [ ] **代金券适用产品**（控制台确认）：能否开 ECS（NVIDIA 卡）？还是只有昇腾 ModelArts？
       → 决定 W4–W5 的训练路线，**W3 结束前必须有答案**
 - [ ] **代金券有效期** → 训练排期必须卡在有效期内
-- [ ] **采样率方案**：~~L1 用 22.05k~~ → **已定：全程 16 kHz**（AutoVC 官方权重就是 16k）
+- [x] **采样率方案**：全程 16 kHz，演示使用单声道 WAV。
 - [ ] **说话人编码器选型**：
       - L1 用 AutoVC 自带 `D_VECTOR`（80 维输入，与官方权重配套）
       - 最终系统用论文脚注的 **GE2E / RTC**（40 维输入）
