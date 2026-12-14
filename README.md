@@ -2,8 +2,6 @@
 
 [Stage 2 工程演示、权重与启动方式](docs/n005-demo.md)
 
-> 工程链路通过，保护效果未达标。Stage 2 已完成真实权重演示和独立复验。
-
 ---
 
 ## 1. 小组与项目
@@ -12,7 +10,7 @@
 |---|---|
 | 组号 | **第 N005 组** |
 | 选题名称 | 基于人机感知差异解耦的隐式声纹保护 |
-| 成员 | 成员 A（Stage 1、独立复验与演示收尾）；成员 B（Stage 2、消融和平台联调）。成员署名待组内确认。 |
+| 成员 | 成员 A 李佳昕（Stage 1、独立复验与演示收尾）；成员 B 张嘉瑞（Stage 2、消融和平台联调）。|
 | 方法 ID | `group_n005_voiceprint_protection`（**必须全小写**，平台契约要求 `/^[a-z][a-z0-9_]{1,63}$/`） |
 | 本组仓库与提交分支 | [Liastar-li/algorithm_research_frontend](https://github.com/Liastar-li/algorithm_research_frontend/tree/group_N005_submission) · 分支 `group_N005_submission` |
 
