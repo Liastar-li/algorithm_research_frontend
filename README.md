@@ -2,11 +2,7 @@
 
 [Stage 2 工程演示、权重与启动方式](docs/n005-demo.md)
 
-> **本文件是组内 W6 的工作稿。** 凡是标 `【待填】` 的地方都还没定，
-> 填之前**不要**提交 PR —— 任务板 §7 第 3 条踩坑：
-> *"文档到最后一个人赶 → README 里全是想象。实验记录必须和代码同 commit 提交。"*
->
-> 已经写实的部分（实现内容、接口、环境、命令、来源与许可）都对着代码核过了。
+> 工程链路通过，保护效果未达标。Stage 2 已完成真实权重演示和独立复验。
 
 ---
 
@@ -14,11 +10,11 @@
 
 | 信息 | 本组填写 |
 |---|---|
-| 组号 | **第 N005 组**【待填：最终组号】 |
+| 组号 | **第 N005 组** |
 | 选题名称 | 基于人机感知差异解耦的隐式声纹保护 |
-| 成员 | 【待填：姓名、GitHub 用户名与分工】 |
+| 成员 | 成员 A（Stage 1、独立复验与演示收尾）；成员 B（Stage 2、消融和平台联调）。成员署名待组内确认。 |
 | 方法 ID | `group_n005_voiceprint_protection`（**必须全小写**，平台契约要求 `/^[a-z][a-z0-9_]{1,63}$/`） |
-| 本组仓库与提交分支 | 【待填：Fork 链接】 · 分支 `group_N005_submission` |
+| 本组仓库与提交分支 | [Liastar-li/algorithm_research_frontend](https://github.com/Liastar-li/algorithm_research_frontend/tree/group_N005_submission) · 分支 `group_N005_submission` |
 
 **这个方法解决什么问题**
 
@@ -153,10 +149,11 @@ python algorithms/voiceprint_protection/scripts/download_rtc_weights.py
 
 ### 6.1 启动算法服务
 
-```bash
+按[演示手册](docs/n005-demo.md)配置上游依赖及两份工程权重。4,500 步底座由成员 A 的工程权重交接提供，500 步生成器来自成员 B 最终复跑包。两份权重的 SHA-256 均在演示手册记录。
+
+```powershell
 conda activate vpp
-uvicorn algorithms.voiceprint_protection.service:app --host 127.0.0.1 --port 8000
-# 或者：python algorithms/voiceprint_protection/service.py
+./scripts/start_n005_demo.ps1 -Stage1Checkpoint 'path/to/step4500_bn.pt' -Stage2Checkpoint 'path/to/seed_42_de_5/stage2_last.pt'
 ```
 
 接口地址：`http://127.0.0.1:8000/process`（与
@@ -166,7 +163,7 @@ uvicorn algorithms.voiceprint_protection.service:app --host 127.0.0.1 --port 800
 自检（**不需要权重**就能验协议）：
 
 ```bash
-python algorithms/voiceprint_protection/scripts/test_service.py --mock   # 40 项
+python algorithms/voiceprint_protection/scripts/test_service.py --mock   # 41 项
 ```
 
 ### 6.2 启动前端
@@ -182,7 +179,7 @@ npm run dev
 
 1. 用 `public/samples/group_n005_voiceprint_protection/input.wav`（测试集说话人 p228，CC BY 4.0）
 2. 参数保持默认：`alpha = 0.1`、`attack_mode = clone`、`report = true`
-3. 点「运行方法」
+3. 点「开始处理」
 
 预期得到 3 个音频（保护后语音 / 未防御克隆音 / 防御后克隆音）+ 1 个 JSON 报告。
 
@@ -204,13 +201,11 @@ python algorithms/voiceprint_protection/scripts/smoke_test.py
 
 ## 7. 样例与实际结果
 
-| 样例 | 输入链接 | 输出链接 | 参数 | 观察重点 |
-|---|---|---|---|---|
-| 保护前后与攻击者克隆对比 | [`input.wav`](public/samples/group_n005_voiceprint_protection/input.wav) | [`output.wav`](public/samples/group_n005_voiceprint_protection/output.wav)<br>[`output_clone_baseline.wav`](public/samples/group_n005_voiceprint_protection/output_clone_baseline.wav)<br>[`output_clone_protected.wav`](public/samples/group_n005_voiceprint_protection/output_clone_protected.wav) | `alpha=0.1, attack_mode=clone, report=true` | 三个音频一起听：`output.wav` 跟 `input.wav` 差不多；但未防御的克隆音像本人，防御后的克隆音明显不像 |
+演示采用 4,500 步底座、500 步生成器（种子 42，λ_de=5），参数为 `alpha=0.10`、`attack_mode=clone`、`report=true`。
 
-> ⚠️ **L1 阶段**：扰动 δ 还是**随机高斯方向**（Stage 2 的生成器 G 尚未训练），
-> 所以两个克隆音的差别**还不够大**（当前 Sim_clone ≈ 0.90，论文是 0.13）。
-> Stage 2 训练完成后需要**重新生成**这组样例。
+- [原音](public/samples/group_n005_voiceprint_protection/input.wav)与[保护音](public/samples/group_n005_voiceprint_protection/stage2_protected.wav)，上游 GE2E 音色相似度 0.8524。
+- [零扰动克隆](public/samples/group_n005_voiceprint_protection/stage2_clone_zero.wav)与[加扰动克隆](public/samples/group_n005_voiceprint_protection/stage2_clone_perturbed.wav)，相对原音的克隆相似度从 0.8719 降至 0.8622。
+- [同次请求报告](public/samples/group_n005_voiceprint_protection/stage2_report.json)和[素材署名](public/samples/group_n005_voiceprint_protection/SOURCES.md)。
 
 ---
 
@@ -231,52 +226,12 @@ python algorithms/voiceprint_protection/scripts/smoke_test.py
 | `infer.py --mode stage2` | ✅ **Stage 2 路线**（δ = G(h)，训练好的生成器；CLI 另有 `--mode {clone,stage1,stage2,auto}`） |
 | `scripts/prepare_data.py` | ✅ 三条硬要求自检全通过 |
 
-### 接口当前状态
+### 终版结果与限制
 
-- 服务代码已完成并通过协议自测；**真实推理需要上游三个权重**。
-- 权重缺失时接口返回 **503 + 中文说明**（明确指出缺哪个文件、去哪儿下），不是 500 traceback。
-
-### 已知限制
-
-1. **L1 阶段扰动是随机高斯噪声**（尚未训练 Stage 2 的生成器 G），
-   因此当前指标反映的是**链路是否正确**，**不代表论文水平**。
-   实测基线（40 条测试集样本）：
-
-   | 变体 | Sim_prot ↑ | Sim_clone ↓ | DSR(τ=0.5) | 论文对应 |
-   |---|---|---|---|---|
-   | 无防御 | 0.8089 | 0.6967 | 0.0% | Original 0.91 / 0.91 / 0% |
-   | 高斯噪声扰动（α=0.1） | 0.8171 | 0.6994 | 2.5% | Gaussian Noise 0.85 / 0.35 / 45.2% |
-   | 论文 · Ours | 0.95 | 0.13 | 87.2% | — |
-
-2. ★ **Sim_prot 有结构性天花板 ≈ 0.82**（论文 0.95）：
-   我们的保护后语音是**用克隆机重新合成**的，不是"原音频 + 扰动"，
-   重新合成本身就会改变音色/韵律 —— **与扰动强弱无关**。
-   论文的 0.95 需要 Stage 1 的解码器**重建原句**（内容码 c 保证"说了什么"不变，只换音色）。
-   **→ 做到论文那组数字绕不开 Stage 1。**
-3. **Stage 2 训练链路已跑通**。可求导 HiFi-GAN、成员 A 的 Stage 1 权重与修正后的损失已在真实 VCTK 音频上完成 3 步冒烟。正式训练前仍需复核 Stage 1 的重建身份与内容保持。详见[实验记录 §4i](docs/experiments.md)。
-4. **本机没有 NVIDIA GPU**（核显 + torch CPU 版）⇒ 论文量级必须上云机，
-   流程见 [`docs/notes/cloud_ecs_stage2.md`](docs/notes/cloud_ecs_stage2.md)
-   与 [`scripts/cloud_train_stage2.sh`](scripts/cloud_train_stage2.sh)。
-   ★ 华为云**代金券不适用于竞价实例** ⇒ 只能开**按需**，训完**立刻释放**。
-5. **MOS 听测未做**（论文 50 人）——【待填：实际人数】。
-6. **黑盒迁移未做**（论文的 Figure 2 跨系统实验，最难，放最后）。
-7. VCTK 每人只取了 **100 句**（均匀抽样），不是全部 ~400–800 句 —— 为把 10.94 GiB 的下载压到 1.36 GiB。
-8. ★ **所有声纹类数字必须写明是哪个 E_spk 量的**（2026-11-25 新增，**报数前先看这条**）：
-   Stage 1 会端到端微调 GE2E，250k 步后那个空间**已经塌缩**（同人间 0.9453、异人间 0.8958，
-   B 本机独立复算 gap 只有 +0.013）—— 在塌缩空间里**任何两条语音都能拿到 ≈1 的余弦**，
-   所以 `Sim_prot = 0.999996` 证明的是"度量退化了"而不是"重建得好"。
-   与论文可比的是**上游预训练 GE2E** 口径（同一份权重：Sim_prot **0.6994**、
-   重建语音说话人识别 Top-1 只有 **0.229**）。
-   `evaluate.py --dual-espk` 两套一起报，`de_space` / `espk_space` 都会写进报告 JSON。
-   详见 [`docs/experiments.md`](docs/experiments.md) §4g 与 [`docs/notes/member_b_runbook.md`](docs/notes/member_b_runbook.md) §1.4.1。
-
-### 耗时与资源
-
-- **单条请求（CPU，实测）**：`attack_mode=none` **11.4 s**；`attack_mode=clone` **21.6 s**。
-  平台是**同步等待**的，两者都在 60 秒预算内。
-  （优化前 clone 模式要 201.8 s —— 已通过调整上游声码器的折叠块长解决，
-  实测与音质影响见 [`docs/experiments.md`](docs/experiments.md) §3d。）
-- 服务**只加载一次模型**（约 15 s），后续请求复用，不会每次重载 400 MB 权重。
+- 真实 Stage 2 服务端到端 29/29。演示机上 2.66 秒样例的首次请求约 10 秒，其中服务记录的推理约 3.7 秒。
+- 独立复验覆盖 20 位说话人的 40 段语音。加入防御损失后，两个种子的克隆相似度均下降，平均差为 −0.0231，保护音色相似度平均差为 −0.0248。按论文的 0.30、0.40、0.50 三档阈值，上游 GE2E DSR 均为 0/40。详见[实验记录](docs/experiments.md)。
+- M3 的 Stage 1 说话人保真验收待通过。正式 MOS 和黑盒迁移评测尚未开展。VCTK 按每位说话人约 100 句抽样。
+- 本机演示需要可加载的上游依赖与两份工程权重。配置权重后可以通过 `/healthz` 和报告中的 `protect_mode` 核对运行模式。
 
 ---
 
